@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<!-- 
+  ALERTRIX Landing Page v2
+  Cambios aplicados: 
+  [1] Paleta cian #05EBF2 + azul eléctrico #0A7EFF
+  [2] Título y subtítulos sección Solución
+  [3] Imágenes en tarjetas smartwatch.png / pc.png
+  [4] Features eliminadas (temperatura, auditorías)
+  [5] Todas las menciones de temperatura eliminadas
+  [6] Sección "Cuándo se usa" eliminada
+  [7] Precios con placeholders actualizados
+  [8] CTAs → WhatsApp 972374647
+  v3: CTAs navbar/final breves, fondo socavón minero (ECG hero revertido a versión simple)
+-->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALERTRIX — Monitoreo Fisiológico en Tiempo Real</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --bg-base: #0A0D12;
+      --bg-surface: #111620;
+      --bg-surface-2: #1A2030;
+      --accent: #05EBF2;
+      --accent-2: #0A7EFF;
+      --accent-glow: rgba(5, 235, 242, 0.12);
+      --danger: #FF3B3B;
+      --text-primary: #F0F4FF;
+      --text-secondary: #6B7A99;
+      --border: rgba(240,244,255,0.08);
+      --cyan: #00E5FF;
+      --green: #00E676;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-data: 'Courier New', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { text-decoration: none; color: inherit; }
+    ul { list-style: none; }
+    img { max-width: 100%; display: block; }
+    .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Animations ── */
+    @keyframes ecg-draw {
+      from { stroke-dashoffset: var(--ecg-len); }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pulse-danger {
+      0%, 100% { transform: scale(1); border-color: var(--danger); }
+      50% { transform: scale(1.05); border-color: #ff6b6b; }
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+    @keyframes fade-in-row {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.5s ease, transform 0.5s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    .ecg-path {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.6;
+      animation: ecg-draw 3s linear infinite;
+    }
+
+    /* ── Navbar ── */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(10,13,18,0.85);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .navbar-inner {
+      max-width: 1140px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      font-family: var(--font-display); font-weight: 700; font-size: 20px;
+      color: var(--accent); display: flex; align-items: center; gap: 2px;
+    }
+    .logo svg { height: 20px; width: auto; }
+    .nav-links { display: flex; gap: 28px; align-items: center; }
+    .nav-links a {
+      font-size: 14px; color: var(--text-secondary);
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text-primary); }
+    .btn-cta-nav {
+      background: var(--accent); color: #0A0D12; font-weight: 700;
+      border-radius: 6px; padding: 8px 20px; font-size: 14px;
+      border: none; cursor: pointer; font-family: var(--font-body);
+      transition: opacity 0.2s;
+    }
+    .btn-cta-nav:hover { opacity: 0.9; }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      background: var(--accent); color: #0A0D12; font-weight: 700;
+      border-radius: 6px; padding: 14px 28px; font-size: 15px;
+      border: none; cursor: pointer; font-family: var(--font-body);
+      display: inline-block; transition: opacity 0.2s;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-outline {
+      background: transparent; color: var(--text-primary);
+      border: 1px solid var(--text-secondary); border-radius: 6px;
+      padding: 14px 28px; font-size: 15px; cursor: pointer;
+      font-family: var(--font-body); display: inline-block;
+      transition: border-color 0.2s;
+    }
+    .btn-outline:hover { border-color: var(--text-primary); }
+
+    /* ── Hero ── */
+    #inicio {
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; padding: 120px 24px 80px;
+      background-color: var(--bg-base);
+      background-image: url('https://images.pexels.com/photos/32990236/pexels-photo-32990236.jpeg');
+      background-size: cover;
+      background-position: center 40%;
+      background-repeat: no-repeat;
+      overflow: hidden;
+    }
+    #inicio::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background:
+        linear-gradient(
+          to bottom,
+          rgba(10, 13, 18, 0.75) 0%,
+          rgba(10, 13, 18, 0.55) 50%,
+          rgba(10, 13, 18, 0.90) 100%
+        ),
+        linear-gradient(
+          135deg,
+          rgba(5, 235, 242, 0.06) 0%,
+          transparent 60%
+        );
+    }
+    .hero-ecg {
+      position: absolute; top: 50%; left: 0; transform: translateY(-50%);
+      width: 100%; height: 120px; z-index: 1;
+      opacity: 0.45; pointer-events: none;
+    }
+    .hero-ecg .ecg-path {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 1;
+      animation: ecg-draw 2.5s ease-out forwards;
+    }
+    .hero-content {
+      position: relative; z-index: 2; text-align: center;
+      max-width: 800px; margin: 0 auto;
+    }
+    .eyebrow {
+      font-family: var(--font-data); font-size: 11px; color: var(--accent);
+      letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 20px;
+    }
+    .hero-content h1 {
+      font-family: var(--font-display); font-weight: 700; font-size: 56px;
+      line-height: 1.15; margin-bottom: 20px;
+    }
+    .hero-content p {
+      font-size: 18px; color: var(--text-secondary); max-width: 560px;
+      margin: 0 auto 40px;
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+      margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px;
+      overflow: hidden;
+    }
+    .stat-item {
+      background: var(--bg-surface); padding: 24px 16px; text-align: center;
+    }
+    .stat-number {
+      font-family: var(--font-display); font-weight: 700; font-size: 48px;
+      color: var(--accent); line-height: 1.1;
+    }
+    .stat-label {
+      font-size: 12px; color: var(--text-secondary); margin-top: 8px; line-height: 1.4;
+    }
+    .stat-source { font-size: 11px; color: var(--text-secondary); margin-bottom: 32px; }
+    .hero-buttons { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+
+    /* ── Sections ── */
+    section { padding: 100px 0; }
+    .section-title {
+      font-family: var(--font-display); font-weight: 600; font-size: 36px;
+      text-align: center; margin-bottom: 16px;
+    }
+    .section-subtitle {
+      text-align: center; color: var(--text-secondary); max-width: 520px;
+      margin: 0 auto 48px; font-size: 16px;
+    }
+
+    /* ── Problema ── */
+    #problema { background: #080B10; }
+    .problema-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 48px;
+    }
+    .problema-label {
+      font-family: var(--font-data); font-size: 12px; color: var(--text-secondary);
+      letter-spacing: 0.1em; margin-bottom: 20px;
+    }
+    .problema-list li {
+      padding: 10px 0; font-size: 15px; color: var(--text-primary);
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .problema-list .x { color: var(--danger); font-weight: 700; flex-shrink: 0; }
+    .problema-divider {
+      border-top: 1px solid var(--border); margin: 24px 0; padding-top: 20px;
+      color: var(--danger); font-size: 15px; font-weight: 500;
+    }
+    .cost-card {
+      background: var(--bg-surface); border-left: 3px solid var(--danger);
+      border-radius: 8px; padding: 20px 24px; margin-bottom: 16px;
+    }
+    .cost-card .icon { font-family: var(--font-data); font-size: 24px; color: var(--accent); margin-bottom: 8px; }
+    .cost-card h4 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+    .cost-card .value { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--accent); }
+    .cost-card .sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+    .cost-card .fuente { font-size: 11px; color: var(--text-secondary); margin-top: 8px; }
+
+    /* ── Solución ── */
+    #solucion { background: var(--bg-base); overflow: visible; }
+    .solucion-cards {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+      margin-bottom: 40px; overflow: visible; padding-top: 28px;
+      align-items: stretch;
+    }
+    .solution-card {
+      position: relative;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px 24px 24px 200px;
+      overflow: visible;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      transition: border-color 0.2s;
+    }
+    .solution-card:hover { border-color: var(--accent-2); }
+    .solution-card.card-web {
+      border-color: rgba(5, 235, 242, 0.3);
+    }
+    .card-img-wrapper {
+      position: absolute;
+      left: -20px;
+      bottom: 0;
+      width: 200px;
+      height: 110%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .card-img-float {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: bottom center;
+      display: block;
+      filter: drop-shadow(0 -8px 20px rgba(5, 235, 242, 0.15));
+    }
+    /* pc.png más ancha: escala moderada para no invadir el texto */
+    .solution-card.card-web .card-img-float {
+      transform: scale(1.18);
+      transform-origin: bottom center;
+    }
+    .card-content {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+    }
+    .sol-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .sol-card-header svg { flex-shrink: 0; }
+    .sol-card-label {
+      font-family: var(--font-data); font-size: 11px; color: var(--accent);
+      letter-spacing: 0.1em;
+    }
+    .sol-card-sub { font-size: 13px; color: var(--text-secondary); }
+    .sol-features li {
+      padding: 8px 0; font-size: 14px; color: var(--text-primary);
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .sol-features .bullet { color: var(--accent); flex-shrink: 0; }
+    .sol-subtitle-list {
+      list-style: none; padding: 0; text-align: center;
+      display: flex; flex-direction: column; gap: 8px;
+      margin: 16px auto 40px; max-width: 480px;
+    }
+    .sol-subtitle-list li {
+      font-size: 16px; color: var(--text-secondary); font-weight: 400;
+      display: flex; gap: 6px; justify-content: center;
+    }
+    .sol-subtitle-list .dot { color: var(--accent); }
+    .img-placeholder {
+      background: var(--bg-surface); border: 1px dashed var(--border);
+      min-height: 300px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-secondary); font-size: 14px; overflow: hidden;
+    }
+    .img-placeholder img { width: 100%; height: auto; object-fit: cover; border-radius: 12px; }
+
+    /* ── Cómo funciona ── */
+    #como-funciona { background: #080B10; }
+    .pipeline {
+      display: flex; align-items: flex-start; justify-content: center;
+      gap: 0; margin: 48px 0;
+    }
+    .pipeline-step {
+      flex: 1; text-align: center; padding: 0 20px; position: relative;
+    }
+    .pipeline-step:not(:last-child)::after {
+      content: ''; position: absolute; top: 36px; right: -20px;
+      width: 40px; border-top: 2px dashed var(--accent); opacity: 0.5;
+    }
+    .step-num {
+      font-family: var(--font-display); font-weight: 700; font-size: 48px;
+      opacity: 0.3; line-height: 1;
+    }
+    .step-title {
+      font-family: var(--font-display); font-weight: 600; font-size: 20px;
+      margin: 8px 0;
+    }
+    .step-desc { font-size: 14px; color: var(--text-secondary); }
+    .terminal-table {
+      background: var(--bg-surface); font-family: var(--font-data);
+      border-radius: 8px; padding: 24px; border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .terminal-header {
+      color: var(--accent); font-size: 12px; letter-spacing: 0.1em;
+      margin-bottom: 16px; display: grid;
+      grid-template-columns: 1fr 1fr 1fr; gap: 16px;
+    }
+    .terminal-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;
+      padding: 10px 0; border-top: 1px solid var(--border);
+      font-size: 13px; color: var(--text-primary);
+    }
+    .critico {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; color: var(--danger);
+    }
+    .critico-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--danger); display: inline-block;
+    }
+
+    /* ── Demo ── */
+    #demo { background: #080B10; }
+    .tab-switcher {
+      display: flex; gap: 8px; justify-content: center; margin-bottom: 32px;
+    }
+    .tab-btn {
+      padding: 10px 24px; border-radius: 6px; font-size: 14px;
+      font-weight: 500; cursor: pointer; border: 1px solid var(--border);
+      background: var(--bg-surface); color: var(--text-secondary);
+      font-family: var(--font-body); transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent); color: #0A0D12; border-color: var(--accent);
+      font-weight: 700;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .dashboard {
+      background: #0B0F1A; border-radius: 12px; border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .dash-header {
+      background: #070A10; padding: 12px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .dash-title {
+      font-family: var(--font-display); font-weight: 600; color: var(--cyan);
+      font-size: 16px;
+    }
+    .dash-subtitle { font-size: 13px; color: var(--text-secondary); margin-left: 8px; }
+    .dash-status {
+      display: flex; align-items: center; gap: 8px; font-size: 13px;
+      padding: 4px 12px; border-radius: 20px; background: rgba(0,230,118,0.1);
+      color: var(--green); border: 1px solid rgba(0,230,118,0.3);
+    }
+    .dash-status.disconnected {
+      background: rgba(255,59,59,0.1); color: var(--danger);
+      border-color: rgba(255,59,59,0.3);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+      animation: pulse-dot 2s ease infinite;
+    }
+    .dash-status.disconnected .status-dot { background: var(--danger); }
+    .alert-banner {
+      display: none; background: var(--danger); color: #fff;
+      padding: 10px 20px; font-weight: 600; font-size: 14px;
+      animation: fade-in-row 0.3s ease;
+    }
+    .alert-banner.visible { display: block; }
+    .dash-grid-2x2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+      background: var(--border); padding: 2px;
+    }
+    .dash-cell {
+      background: var(--bg-surface); padding: 20px; min-height: 160px;
+      position: relative;
+    }
+    .dash-cell.bpm-cell {
+      box-shadow: inset 0 2px 0 0 #FF6B9D, inset 0 3px 0 0 var(--accent);
+    }
+    .dash-cell.bpm-cell.alert-border {
+      box-shadow: none;
+      outline: 1px solid var(--danger);
+      outline-offset: -1px;
+    }
+    .dash-cell.gps-cell {
+      background: #0D1A10;
+      border: 1px solid rgba(0,230,118,0.2);
+      box-shadow: inset 0 2px 0 0 var(--green);
+    }
+    .cell-label {
+      font-family: var(--font-data); font-size: 11px; color: var(--text-secondary);
+      letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 12px;
+    }
+    .bpm-display { display: flex; align-items: center; gap: 16px; }
+    .heart-icon {
+      width: 48px; height: 48px; background: rgba(255,59,59,0.15);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    }
+    .bpm-number {
+      font-family: var(--font-display); font-weight: 700; font-size: 56px;
+      line-height: 1; color: var(--text-primary);
+    }
+    .bpm-unit { font-family: var(--font-data); font-size: 12px; color: var(--text-secondary); }
+    .bpm-badge {
+      display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 4px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+      background: rgba(5,235,242,0.15); color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .bpm-badge.critical {
+      background: rgba(255,59,59,0.15); color: var(--danger);
+      border: 1px solid var(--danger);
+      animation: pulse-danger 1s infinite;
+    }
+    .profile-cell { display: flex; align-items: center; justify-content: center; height: 100%; padding: 12px; }
+    .profile-card {
+      background: #fff; border-radius: 10px; padding: 16px 20px;
+      display: flex; align-items: center; gap: 16px; width: 100%; max-width: 280px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .avatar {
+      width: 60px; height: 60px; border-radius: 50%; background: #1A2540;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-display); font-weight: 600; font-size: 20px;
+      color: var(--cyan); flex-shrink: 0;
+    }
+    .profile-card .avatar {
+      width: 56px; height: 56px; font-size: 18px;
+      background: linear-gradient(135deg, #1A2540, #2A3A60); color: #fff;
+    }
+    .profile-card .profile-name { color: #1A2030; font-weight: 600; }
+    .profile-card .profile-id { color: #6B7A99; }
+    .profile-card .profile-sector { color: #6B7A99; }
+    .chart-cell { position: relative; }
+    .chart-label { font-size: 13px; margin-bottom: 8px; }
+    .chart-wrap { position: relative; height: 100px; }
+    .chart-y-labels {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 50px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      font-family: var(--font-data); font-size: 11px; color: var(--text-secondary);
+    }
+    .chart-svg { margin-left: 50px; width: calc(100% - 50px); height: 100px; }
+    .gps-icon {
+      width: 40px; height: 40px; background: rgba(0,230,118,0.15);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+    }
+    .gps-coords { font-family: var(--font-data); font-size: 14px; margin: 4px 0; }
+    .gps-badge {
+      display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 4px;
+      font-size: 11px; font-weight: 700; background: rgba(0,230,118,0.15);
+      color: var(--green); border: 1px solid rgba(0,230,118,0.4);
+    }
+    .dash-panoramic {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+      background: var(--border); padding: 2px;
+    }
+    .pan-panel { background: var(--bg-surface); padding: 16px; }
+    .pan-panel h3 {
+      font-family: var(--font-display); font-weight: 500; font-size: 14px;
+      margin-bottom: 12px; color: var(--text-primary);
+    }
+    #map { height: 320px; border-radius: 8px; z-index: 1; }
+    .records-table-wrap { max-height: 280px; overflow-y: auto; border-radius: 8px; }
+    .records-table { width: 100%; border-collapse: collapse; font-family: var(--font-data); font-size: 12px; }
+    .records-table thead { background: #070A10; position: sticky; top: 0; }
+    .records-table th {
+      padding: 10px 12px; text-align: left; font-size: 11px;
+      color: var(--text-secondary); font-weight: 400;
+    }
+    .records-table td { padding: 8px 12px; border-top: 1px solid var(--border); color: var(--text-primary); }
+    .records-table tr.fade-in { animation: fade-in-row 0.3s ease; }
+    .demo-img-placeholder {
+      background: var(--bg-surface); border: 1px dashed var(--border);
+      padding: 24px; border-radius: 8px; text-align: center;
+      color: var(--text-secondary); font-size: 13px; margin-top: 40px;
+    }
+
+    /* ── Precios ── */
+    #precios { background: var(--bg-base); }
+    .pricing-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px; margin-top: 48px;
+    }
+    .price-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 32px; display: flex; flex-direction: column;
+      transition: border-color 0.2s;
+    }
+    .price-card:hover { border-color: var(--accent-2); }
+    .price-card.featured {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 28px var(--accent-glow);
+    }
+    .popular-badge {
+      background: var(--accent); color: #0A0D12; font-size: 10px;
+      font-weight: 700; padding: 4px 14px; border-radius: 4px;
+      display: inline-block; margin-bottom: 16px; letter-spacing: 0.05em;
+    }
+    .plan-name {
+      font-family: var(--font-data); font-size: 11px; color: var(--text-secondary);
+      letter-spacing: 0.15em; margin-bottom: 8px;
+    }
+    .plan-price {
+      font-family: var(--font-display); font-weight: 700; font-size: 52px;
+      color: var(--text-primary); line-height: 1;
+    }
+    .price-card.featured .plan-price { color: var(--accent); }
+    .plan-price.small { font-size: 36px; }
+    .plan-sub { font-size: 14px; color: var(--text-secondary); margin: 4px 0 12px; }
+    .plan-capacity { font-size: 13px; color: var(--accent); margin-bottom: 4px; }
+    .plan-divider { border-top: 1px solid var(--border); margin: 20px 0; }
+    .plan-features { flex: 1; margin-bottom: 24px; }
+    .plan-features li {
+      padding: 6px 0; font-size: 14px; display: flex; gap: 8px; align-items: flex-start;
+    }
+    .plan-features .bullet {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+      flex-shrink: 0; margin-top: 6px;
+    }
+    .btn-plan-outline {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text-primary); border-radius: 6px; padding: 12px 24px;
+      font-size: 14px; cursor: pointer; font-family: var(--font-body); width: 100%;
+      transition: border-color 0.2s; display: block; text-align: center;
+    }
+    .btn-plan-outline:hover { border-color: var(--accent-2); }
+    .btn-plan-solid {
+      background: var(--accent); color: #0A0D12; font-weight: 700;
+      border: none; border-radius: 6px; padding: 12px 24px;
+      font-size: 14px; cursor: pointer; font-family: var(--font-body); width: 100%;
+      display: block; text-align: center;
+    }
+
+    /* ── CTA Final ── */
+    #cta-final {
+      padding: 120px 0; background: var(--bg-base); overflow: hidden;
+      position: relative; text-align: center;
+    }
+    .cta-ecg {
+      position: absolute; top: 50%; left: 0; transform: translateY(-50%);
+      width: 100%; height: 120px; opacity: 0.08; pointer-events: none;
+    }
+    #cta-final h2 {
+      font-family: var(--font-display); font-weight: 700; font-size: 48px;
+      margin-bottom: 16px; position: relative;
+    }
+    #cta-final p {
+      color: var(--text-secondary); margin-bottom: 32px; position: relative;
+    }
+    .cta-buttons {
+      display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
+      margin-bottom: 32px; position: relative;
+    }
+    .cta-contact {
+      font-size: 14px; color: var(--text-secondary); position: relative;
+    }
+
+    /* ── Footer ── */
+    footer {
+      background: #070A10; border-top: 1px solid var(--border); padding: 40px 0;
+    }
+    .footer-inner {
+      max-width: 1140px; margin: 0 auto; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 20px;
+    }
+    .footer-logo {
+      font-family: var(--font-display); font-weight: 700; font-size: 18px;
+      color: var(--accent);
+    }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a { font-size: 13px; color: var(--text-secondary); transition: color 0.2s; }
+    .footer-links a:hover {
+      color: var(--text-primary);
+      text-decoration: underline; text-decoration-color: var(--accent-2);
+    }
+    .footer-copy { font-size: 13px; color: var(--text-secondary); }
+    .footer-tagline { font-size: 13px; color: var(--text-secondary); font-style: italic; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .nav-links a:not(.btn-cta-nav) { display: none; }
+      .hero-content h1 { font-size: 36px; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .problema-grid { grid-template-columns: 1fr; gap: 40px; }
+      .solucion-cards { grid-template-columns: 1fr; padding-top: 40px; }
+      .solution-card {
+        padding: 180px 20px 24px 20px;
+      }
+      .card-img-wrapper {
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: auto;
+        top: -30px;
+        width: 160px;
+        height: 200px;
+      }
+      .solution-card.card-web .card-img-float {
+        transform: scale(1.08);
+        transform-origin: bottom center;
+      }
+      .pipeline { flex-direction: column; gap: 40px; }
+      .pipeline-step:not(:last-child)::after { display: none; }
+      .dash-grid-2x2 { grid-template-columns: 1fr; }
+      .dash-panoramic { grid-template-columns: 1fr; }
+      #map { height: 220px; }
+      .pricing-grid { grid-template-columns: 1fr; }
+      #cta-final h2 { font-size: 32px; }
+      .hero-buttons { flex-direction: column; align-items: center; }
+      .footer-inner { flex-direction: column; text-align: center; }
+      .terminal-header, .terminal-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+    @media (max-width: 480px) {
+      .stat-number { font-size: 36px; }
+      .bpm-number { font-size: 42px; }
+      .tab-switcher { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- [1] NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="#inicio" class="logo">
+        ALERT
+        <svg viewBox="0 0 60 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path class="ecg-path" d="M0,10 L8,10 L12,10 L14,4 L16,16 L18,2 L20,18 L22,10 L28,10 L30,6 L32,14 L34,10 L60,10" stroke="var(--accent)" stroke-width="2"/>
+        </svg>
+        IX
+      </a>
+      <div class="nav-links">
+        <a href="#problema">Problema</a>
+        <a href="#solucion">Solución</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#precios">Precios</a>
+        <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-cta-nav">Pruébalo gratis</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- [2] HERO -->
+  <section id="inicio">
+    <svg class="hero-ecg" id="hero-ecg" viewBox="0 0 1200 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="hero-content reveal">
+      <p class="eyebrow">SISTEMA DE MONITOREO FISIOLÓGICO · MINERÍA E INDUSTRIA</p>
+      <h1>El cuerpo del trabajador habla.<br>ALERTRIX lo escucha.</h1>
+      <p>Monitoreo fisiológico en tiempo real para operaciones mineras e industriales de alto riesgo.</p>
+      <div class="hero-buttons">
+        <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-primary">Ver demo en vivo</a>
+        <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-outline">Solicitar cotización</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- [3] PROBLEMA -->
+  <section id="problema">
+    <div class="container">
+      <h2 class="section-title reveal">Los métodos actuales detectan el accidente. No lo previenen.</h2>
+      <div class="problema-grid">
+        <div class="reveal">
+          <p class="problema-label">LO QUE EXISTE HOY</p>
+          <ul class="problema-list">
+            <li><span class="x">✗</span> EPP y cascos</li>
+            <li><span class="x">✗</span> Protocolos escritos</li>
+            <li><span class="x">✗</span> Radios y GPS de equipo</li>
+            <li><span class="x">✗</span> Capacitaciones presenciales</li>
+          </ul>
+          <div class="problema-divider">Ninguno monitorea el estado físico del trabajador en tiempo real.</div>
+        </div>
+        <div class="reveal">
+          <div class="cost-card">
+            <div class="icon">$</div>
+            <h4>Multa SUNAFIL por accidente grave</h4>
+            <div class="value">S/54,000 – S/540,000</div>
+          </div>
+          <div class="cost-card">
+            <div class="icon">⚠</div>
+            <h4>Pérdida de contrato por incidente</h4>
+            <div class="sub">Millones en licitaciones canceladas</div>
+          </div>
+          <div class="cost-card">
+            <div class="icon">%</div>
+            <h4>28% de accidentes mortales</h4>
+            <div class="sub">Causas humanas evitables: Fatiga, deshidratación o perdida momentánea de conciencia</div>
+            <div class="fuente">Fuente: MINEM 2023</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- [4] SOLUCIÓN -->
+  <section id="solucion">
+    <div class="container">
+      <p class="eyebrow reveal" style="text-align:center">EL PRODUCTO</p>
+      <h2 class="section-title reveal">ALERTRIX: Sistema Inteligente de monitoreo en tiempo real para operaciones de alto riesgo</h2>
+      <ul class="sol-subtitle-list reveal">
+        <li><span class="dot">·</span> Un dispositivo en la muñeca del trabajador.</li>
+        <li><span class="dot">·</span> Un dashboard en la pantalla del supervisor.</li>
+        <li><span class="dot">·</span> Una alerta antes de que ocurra el accidente.</li>
+      </ul>
+      <div class="solucion-cards reveal">
+        <div class="solution-card">
+          <div class="card-img-wrapper">
+            <img src="./assets/smartwach.png" alt="Smartwatch ALERTRIX" class="card-img-float">
+          </div>
+          <div class="card-content">
+            <div class="sol-card-header">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect x="8" y="4" width="16" height="24" rx="4" stroke="var(--accent-2)" stroke-width="1.5"/><circle cx="16" cy="20" r="4" stroke="var(--accent-2)" stroke-width="1.5"/><line x1="16" y1="8" x2="16" y2="12" stroke="var(--accent-2)" stroke-width="1.5"/></svg>
+              <div>
+                <div class="sol-card-label">SMARTWATCH</div>
+                <div class="sol-card-sub">Xiaomi Watch 2 · Wear OS </div>
+              </div>
+            </div>
+            <ul class="sol-features">
+              <li><span class="bullet">·</span> Frecuencia cardíaca cada 10 segundos</li>
+              <!-- <li><span class="bullet">·</span> Saturación de oxígeno (SpO₂)</li> -->
+              <li><span class="bullet">·</span> Geolocalización GPS</li>
+            </ul>
+          </div>
+        </div>
+        <div class="solution-card card-web">
+          <div class="card-img-wrapper">
+            <img src="./assets/pc.png" alt="Plataforma web ALERTRIX" class="card-img-float">
+          </div>
+          <div class="card-content">
+            <div class="sol-card-header">
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect x="2" y="6" width="28" height="18" rx="2" stroke="var(--accent-2)" stroke-width="1.5"/><line x1="2" y1="22" x2="30" y2="22" stroke="var(--accent-2)" stroke-width="1.5"/><line x1="14" y1="22" x2="14" y2="26" stroke="var(--accent-2)" stroke-width="1.5"/><line x1="10" y1="26" x2="22" y2="26" stroke="var(--accent-2)" stroke-width="1.5"/></svg>
+              <div>
+                <div class="sol-card-label">PLATAFORMA WEB</div>
+                <div class="sol-card-sub">Dashboard ALERTRIX</div>
+              </div>
+            </div>
+            <ul class="sol-features">
+              <li><span class="bullet">·</span> Monitoreo en tiempo real</li>
+              <li><span class="bullet">·</span> Alertas automáticas</li>
+              <li><span class="bullet">·</span> GPS exacto del trabajador en alerta</li>
+              <li><span class="bullet">·</span> Historial fisiológico</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <!-- IMG: captura del dashboard ALERTRIX — vista individual del trabajador -->
+      <div class="img-placeholder reveal" style="padding:0;overflow:hidden">
+        <img src="assets/dashboard.png" alt="📸 Captura real del sistema">
+      </div>
+    </div>
+  </section>
+
+  <!-- [5] CÓMO FUNCIONA -->
+  <section id="como-funciona">
+    <div class="container">
+      <h2 class="section-title reveal">De la muñeca a la alerta: 3 pasos</h2>
+      <div class="pipeline reveal">
+        <div class="pipeline-step">
+          <div class="step-num">01</div>
+          <div class="step-title">Mide</div>
+          <p class="step-desc">Smartwatch registra la frecuencia cardíaca y el GPS cada 10 segundos.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">02</div>
+          <div class="step-title">Analiza</div>
+          <p class="step-desc">El sistema detecta automáticamente variaciones fuera del rango seguro.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">03</div>
+          <div class="step-title">Alerta</div>
+          <p class="step-desc">El supervisor recibe nombre del trabajador, dato crítico y GPS exacto.</p>
+        </div>
+      </div>
+      <div class="terminal-table reveal">
+        <div class="terminal-header">
+          <span>PARÁMETRO</span><span>RANGO NORMAL</span><span>ALERTA CRÍTICA</span>
+        </div>
+        <div class="terminal-row">
+          <span>Pulso</span><span>60–100 lpm</span>
+          <span>&gt; 120 lpm <span class="critico"><span class="critico-dot"></span>CRÍTICO</span></span>
+        </div>
+         <!-- <div class="terminal-row">
+          <span>SpO₂</span><span>95–100%</span>
+          <span>&lt; 90% <span class="critico"><span class="critico-dot"></span>CRÍTICO</span></span>
+        </div> -->
+      </div>
+    </div>
+  </section>
+
+  <!-- [7] DEMO INTERACTIVO -->
+  <section id="demo">
+    <div class="container">
+      <h2 class="section-title reveal">Así se ve ALERTRIX en operación</h2>
+      <p class="section-subtitle reveal">Representación funcional del sistema. Las capturas reales del software se incorporarán a continuación.</p>
+
+      <div class="tab-switcher reveal">
+        <button class="tab-btn active" data-tab="individual">Vista individual</button>
+        <button class="tab-btn" data-tab="panoramica">Vista panorámica</button>
+      </div>
+
+      <!-- TAB 1: Vista Individual -->
+      <div class="tab-panel active" id="tab-individual">
+        <div class="dashboard reveal">
+          <div class="alert-banner" id="alert-banner">⚠ ALERTA CRÍTICA — Juan Quispe · Sector B-7 · GPS: -16.3989, -71.5370</div>
+          <div class="dash-header">
+            <div>
+              <span class="dash-title">ALERTRIX HealthConnect</span>
+              <span class="dash-subtitle">Dashboard de Monitoreo</span>
+            </div>
+            <div class="dash-status" id="dash-status">
+              <span class="status-dot"></span>
+              <span id="status-text">Conectado</span>
+            </div>
+          </div>
+          <div class="dash-grid-2x2">
+            <div class="dash-cell bpm-cell" id="bpm-cell">
+              <div class="cell-label">Frecuencia Cardíaca</div>
+              <div class="bpm-display">
+                <div class="heart-icon">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="var(--danger)"/>
+                    <polyline points="6,12 8,10 10,14 12,8 14,12 16,10 18,12" stroke="#fff" stroke-width="1.2" fill="none"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="bpm-number" id="bpm-value">115</div>
+                  <div class="bpm-unit">BPM</div>
+                  <span class="bpm-badge" id="bpm-badge">ELEVADO</span>
+                </div>
+              </div>
+            </div>
+            <div class="dash-cell">
+              <div class="profile-cell">
+                <div class="profile-card">
+                  <div class="avatar">JQ</div>
+                  <div>
+                    <div class="profile-name">Juan Quispe</div>
+                    <div class="profile-id">user_123</div>
+                    <div class="profile-sector">Sector: B-7</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="dash-cell chart-cell">
+              <div class="chart-label">📈 Frecuencia Cardíaca</div>
+              <div class="chart-wrap">
+                <div class="chart-y-labels">
+                  <span>140 BPM</span><span>130 BPM</span><span>120 BPM</span>
+                </div>
+                <svg class="chart-svg" id="bpm-chart" viewBox="0 0 400 100" preserveAspectRatio="none">
+                  <polyline id="bpm-polyline" fill="none" stroke="#00E676" stroke-width="2.5" points=""/>
+                </svg>
+              </div>
+            </div>
+            <div class="dash-cell gps-cell">
+              <div class="gps-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="var(--green)"/>
+                </svg>
+              </div>
+              <div class="cell-label">Ubicación GPS</div>
+              <div class="gps-coords">Lat: -16.398900</div>
+              <div class="gps-coords">Lon: -71.537000</div>
+              <span class="gps-badge">UBICADO</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Vista Panorámica -->
+      <div class="tab-panel" id="tab-panoramica">
+        <div class="dashboard reveal">
+          <div class="dash-header">
+            <div>
+              <span class="dash-title">ALERTRIX HealthConnect</span>
+              <span class="dash-subtitle">Dashboard de Monitoreo</span>
+            </div>
+            <div class="dash-status">
+              <span class="status-dot"></span>
+              <span>Conectado</span>
+            </div>
+          </div>
+          <div class="dash-panoramic">
+            <div class="pan-panel">
+              <h3>🗺 Ubicación en Tiempo Real</h3>
+              <div id="map"></div>
+            </div>
+            <div class="pan-panel">
+              <h3>🕐 Registros Históricos</h3>
+              <div class="records-table-wrap">
+                <table class="records-table">
+                  <thead>
+                    <tr>
+                      <th>Usuario</th><th>BPM</th><th>Lat</th><th>Lon</th><th>Fecha</th>
+                    </tr>
+                  </thead>
+                  <tbody id="records-table"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IMG: pantalla real del sistema — vista individual del trabajador -->
+      <!-- IMG: pantalla real del sistema — vista panorámica multi-usuario -->
+      <!-- <div class="demo-img-placeholder reveal">
+        📸 Las imágenes reales del sistema ALERTRIX se incorporarán en esta sección.
+      </div> -->
+    </div>
+  </section>
+
+  <!-- [8] PRECIOS -->
+  <section id="precios">
+    <div class="container">
+      <h2 class="section-title reveal">Planes que se adaptan a tu operación</h2>
+      <div class="pricing-grid reveal">
+        <div class="price-card">
+          <div class="plan-name">PILOTO</div>
+          <div class="plan-capacity">1 – 10 trabajadores</div>
+          <div class="plan-price">S/20</div>
+          <div class="plan-sub">/trabajador /mes</div>
+          <div class="plan-divider"></div>
+          <ul class="plan-features">
+            <li><span class="bullet"></span> Acceso completo al dashboard web</li>
+            <li><span class="bullet"></span> Monitoreo en tiempo real</li>
+            <li><span class="bullet"></span> Alertas automáticas</li>
+            <li><span class="bullet"></span> Geolocalización GPS</li>
+            <li><span class="bullet"></span> Soporte básico</li>
+          </ul>
+          <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-plan-outline">Solicitar Demo</a>
+        </div>
+        <div class="price-card featured">
+          <span class="popular-badge">MÁS POPULAR</span>
+          <div class="plan-name">OPERACIONAL</div>
+          <div class="plan-capacity">11 – 20 trabajadores</div>
+          <div class="plan-price">S/20</div>
+          <div class="plan-sub">/trabajador /mes</div>
+          <div class="plan-divider"></div>
+          <ul class="plan-features">
+            <li><span class="bullet"></span> Todo lo del Plan Piloto</li>
+            <li><span class="bullet"></span> Historial fisiológico</li>
+            <li><span class="bullet"></span> Soporte prioritario</li>
+            <li><span class="bullet"></span> Acceso multi-supervisor</li>
+          </ul>
+          <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-plan-solid">Elegir Plan</a>
+        </div>
+        <div class="price-card">
+          <div class="plan-name">CORPORATIVO</div>
+          <div class="plan-capacity">+20 trabajadores</div>
+          <div class="plan-price small">Personalizado</div>
+          <div class="plan-sub">Precio según volumen y operación</div>
+          <div class="plan-divider"></div>
+          <ul class="plan-features">
+            <li><span class="bullet"></span> Todo lo del Plan Operacional</li>
+            <li><span class="bullet"></span> Precio negociado por volumen</li>
+            <li><span class="bullet"></span> Integración personalizada</li>
+            <li><span class="bullet"></span> Capacitación en sitio</li>
+            <li><span class="bullet"></span> Soporte 24/7</li>
+          </ul>
+          <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-plan-outline">Contactar</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- [9] CTA FINAL -->
+  <section id="cta-final">
+    <svg class="cta-ecg" id="cta-ecg" viewBox="0 0 1200 120" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="container">
+      <h2 class="reveal">Empieza a proteger a tu equipo hoy.</h2>
+      <p class="reveal">Implementación en 48 horas. Sin hardware adicional. Sin contratos anuales forzosos.</p>
+      <div class="cta-buttons reveal">
+        <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-primary">Obtén tu demo gratis</a>
+        <a href="https://wa.me/51972374647?text=Hola%2C%20estoy%20interesado%20en%20ALERTRIX%20para%20mi%20operaci%C3%B3n%20minera.%20Me%20gustar%C3%ADa%20conocer%20m%C3%A1s%20sobre%20el%20sistema%20de%20monitoreo%20fisiol%C3%B3gico%20en%20tiempo%20real%20y%20solicitar%20una%20demostraci%C3%B3n%20personalizada.%20%C2%BFPodr%C3%ADa%20contactarme%20con%20el%20equipo%3F" target="_blank" rel="noopener" class="btn-outline">Contáctanos</a>
+      </div>
+      <p class="cta-contact reveal"> alertrixbusiness@gmail.com · 972 374 647</p>
+    </div>
+  </section>
+
+  <!-- [10] FOOTER -->
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-logo">ALERTRIX</div>
+      <div class="footer-links">
+        <a href="#problema">Problema</a>
+        <a href="#solucion">Solución</a>
+        <a href="#demo">Demo</a>
+        <a href="#precios">Precios</a>
+      </div>
+      <div class="footer-copy">ALERTRIX © 2025 · Arequipa, Perú</div>
+      <div class="footer-tagline">Tu guardián en cada latido.</div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    /* ── ECG Path Generator ── */
+    function createECGPath(width, height) {
+      const mid = height / 2;
+      const seg = width / 12;
+      let d = `M0,${mid}`;
+      for (let i = 0; i < 12; i++) {
+        const x = i * seg;
+        if (i % 3 === 0) {
+          d += ` L${x + seg * 0.15},${mid}`;
+          d += ` L${x + seg * 0.25},${mid - height * 0.35}`;
+          d += ` L${x + seg * 0.35},${mid + height * 0.45}`;
+          d += ` L${x + seg * 0.45},${mid - height * 0.55}`;
+          d += ` L${x + seg * 0.55},${mid + height * 0.25}`;
+          d += ` L${x + seg * 0.65},${mid}`;
+        } else {
+          d += ` L${x + seg},${mid}`;
+        }
+      }
+      return d;
+    }
+
+    function initHeroBg() {
+      const hero = document.getElementById('inicio');
+      if (!hero) return;
+      const fallback = "url('https://images.unsplash.com/photo-1578662996442-48f60103fc96?auto=format&fit=crop&w=1920&q=80')";
+      const probe = new Image();
+      probe.onerror = () => { hero.style.backgroundImage = fallback; };
+      probe.src = 'https://images.pexels.com/photos/32990236/pexels-photo-32990236.jpeg';
+    }
+
+    function initECG() {
+      const pathD = createECGPath(1200, 120);
+      ['hero-ecg', 'cta-ecg'].forEach(id => {
+        const svg = document.getElementById(id);
+        if (!svg) return;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathD);
+        path.setAttribute('class', 'ecg-path');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'var(--accent)');
+        path.setAttribute('stroke-width', '2');
+        svg.appendChild(path);
+        const len = path.getTotalLength();
+        path.style.setProperty('--ecg-len', len);
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len;
+      });
+      document.querySelectorAll('.logo .ecg-path').forEach(path => {
+        const len = path.getTotalLength();
+        path.style.setProperty('--ecg-len', len);
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len;
+      });
+    }
+
+    /* ── Scroll Reveal ── */
+    function initScrollReveal() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    }
+
+    /* ── Animated Counter ── */
+    function animateCounter(element, target, duration, prefix = '', suffix = '', format) {
+      const start = performance.now();
+      function update(now) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current = Math.floor(eased * target);
+        let display;
+        if (format === 'money') {
+          display = prefix + current.toLocaleString('es-PE');
+          if (progress >= 1) display = prefix + target.toLocaleString('es-PE');
+        } else {
+          display = prefix + current + suffix;
+        }
+        element.textContent = display;
+        if (progress < 1) requestAnimationFrame(update);
+      }
+      requestAnimationFrame(update);
+    }
+
+    function initCounters() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const el = entry.target;
+            const target = parseInt(el.dataset.counter, 10);
+            const prefix = el.dataset.prefix || '';
+            const suffix = el.dataset.suffix || '';
+            const format = el.dataset.format || '';
+            animateCounter(el, target, 2000, prefix, suffix, format);
+            observer.unobserve(el);
+          }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('[data-counter]').forEach(el => observer.observe(el));
+    }
+
+    /* ── BPM Chart Animation ── */
+    let chartInterval = null;
+    const chartPoints = [];
+
+    function initBpmChart() {
+      const polyline = document.getElementById('bpm-polyline');
+      if (!polyline) return;
+      for (let i = 0; i < 40; i++) chartPoints.push(50 + Math.random() * 30);
+      function updateChart() {
+        chartPoints.shift();
+        chartPoints.push(50 + Math.random() * 30);
+        const pts = chartPoints.map((y, i) => `${i * 10},${y}`).join(' ');
+        polyline.setAttribute('points', pts);
+      }
+      updateChart();
+      if (chartInterval) clearInterval(chartInterval);
+      chartInterval = setInterval(updateChart, 800);
+    }
+
+    /* ── Demo Tabs ── */
+    let alertTimeout = null;
+    let mapInitialized = false;
+    let tableInterval = null;
+    let tableRowIndex = 0;
+
+    const tableData = [
+      ['user123', '--', '--', '--', '17/1/2026, 9:50:03'],
+      ['user123', '--', '-16.3271', '-71.5498', '17/1/2026, 9:51:31'],
+      ['user123', '87', '-16.3271', '-71.5498', '17/1/2026, 9:52:02'],
+      ['user123', '89', '-16.3272', '-71.5498', '17/1/2026, 9:53:05'],
+      ['user123', '93', '-16.3271', '-71.5498', '17/1/2026, 9:53:36']
+    ];
+
+    function resetAlert() {
+      document.getElementById('bpm-value').textContent = '115';
+      const badge = document.getElementById('bpm-badge');
+      badge.textContent = 'ELEVADO';
+      badge.className = 'bpm-badge';
+      document.getElementById('bpm-cell').classList.remove('alert-border');
+      document.getElementById('alert-banner').classList.remove('visible');
+    }
+
+    function initAlert() {
+      document.getElementById('bpm-value').textContent = '138';
+      const badge = document.getElementById('bpm-badge');
+      badge.textContent = 'ALERTA CRÍTICA';
+      badge.className = 'bpm-badge critical';
+      document.getElementById('bpm-cell').classList.add('alert-border');
+      document.getElementById('alert-banner').classList.add('visible');
+    }
+
+    function initLeafletMap() {
+      if (mapInitialized) return;
+      const mapEl = document.getElementById('map');
+      if (!mapEl || typeof L === 'undefined') return;
+      const map = L.map('map').setView([-16.3279, -71.5498], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+      const time = new Date().toLocaleTimeString('es-PE');
+      L.marker([-16.327456, -71.549835])
+        .addTo(map)
+        .bindPopup(`<strong>📍 Ubicación Actual</strong><br>Latitud: -16.327456<br>Longitud: -71.549835<br>Actualizado: ${time}`)
+        .openPopup();
+      mapInitialized = true;
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+
+    function initTableRows() {
+      const tbody = document.getElementById('records-table');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      tableRowIndex = 0;
+      if (tableInterval) clearInterval(tableInterval);
+      tableInterval = setInterval(() => {
+        if (tableRowIndex >= tableData.length) {
+          clearInterval(tableInterval);
+          return;
+        }
+        const row = tableData[tableRowIndex];
+        const tr = document.createElement('tr');
+        tr.className = 'fade-in';
+        row.forEach(cell => {
+          const td = document.createElement('td');
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+        tr.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        tableRowIndex++;
+      }, 800);
+    }
+
+    function initDemoTabs() {
+      const tabs = document.querySelectorAll('.tab-btn');
+      tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabs.forEach(t => t.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          if (target === 'individual') {
+            document.getElementById('tab-individual').classList.add('active');
+            resetAlert();
+            initBpmChart();
+            if (alertTimeout) clearTimeout(alertTimeout);
+            alertTimeout = setTimeout(initAlert, 3000);
+          } else {
+            document.getElementById('tab-panoramica').classList.add('active');
+            setTimeout(() => {
+              initLeafletMap();
+              initTableRows();
+            }, 100);
+          }
+        });
+      });
+      initBpmChart();
+      alertTimeout = setTimeout(initAlert, 3000);
+    }
+
+    /* ── Init ── */
+    document.addEventListener('DOMContentLoaded', () => {
+      initHeroBg();
+      initECG();
+      initScrollReveal();
+      initCounters();
+      initDemoTabs();
+    });
+  </script>
+</body>
+</html>
